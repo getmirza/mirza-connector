@@ -1,7 +1,8 @@
 """End-to-end MCP tests over the real ASGI app with a stub verifier."""
 
+from contextlib import asynccontextmanager
+
 import httpx
-import pytest
 from mcp.server.auth.provider import AccessToken
 
 from connector.config import Settings
@@ -43,7 +44,8 @@ class StubToolkit:
         self.calls.append((kind, payload, token))
         if self.fail:
             raise self.fail
-        return TaskOutcome("task-1", "completed" if self.text else "processing", self.text)
+        status = "completed" if self.text else "processing"
+        return TaskOutcome("task-1", status, self.text)
 
     async def result(self, kind, task_id, token):
         self.calls.append(("result", kind, task_id, token))
@@ -54,8 +56,8 @@ class StubToolkit:
         return b"MP3DATA"
 
 
-@pytest.fixture
-async def parts():
+@asynccontextmanager
+async def running():
     toolkit = StubToolkit()
     store = TtlFileStore(ttl=3600, max_file=1000, max_total=5000)
     app = create_app(SETTINGS, verifier=StubVerifier(), toolkit=toolkit, store=store)
@@ -84,16 +86,23 @@ async def _call(app, name, arguments):
     return response.json()["result"]
 
 
-async def test_unauthenticated_request_gets_401_with_discovery_pointer(parts) -> None:
-    app, _ = parts
-    response = await _rpc(app, "tools/list", headers={**HEADERS, "Authorization": "Bearer bad"})
+async def test_bad_token_gets_401_with_discovery_pointer() -> None:
+    async with running() as (app, _):
+        bad = {**HEADERS, "Authorization": "Bearer bad"}
+        response = await _rpc(app, "tools/list", headers=bad)
     assert response.status_code == 401
     assert "oauth-protected-resource" in response.headers["www-authenticate"]
 
 
-async def test_protected_resource_metadata_points_to_usso(parts) -> None:
-    app, _ = parts
-    async with _client(app) as client:
+async def test_missing_token_gets_401() -> None:
+    async with running() as (app, _):
+        no_auth = {k: v for k, v in HEADERS.items() if k != "Authorization"}
+        response = await _rpc(app, "tools/list", headers=no_auth)
+    assert response.status_code == 401
+
+
+async def test_protected_resource_metadata_points_to_usso() -> None:
+    async with running() as (app, _), _client(app) as client:
         response = await client.get("/.well-known/oauth-protected-resource/mcp")
     body = response.json()
     assert body["resource"] == "https://example.test/mcp"
@@ -102,61 +111,67 @@ async def test_protected_resource_metadata_points_to_usso(parts) -> None:
     ]
 
 
-async def test_lists_the_four_tools(parts) -> None:
-    app, _ = parts
-    response = await _rpc(app, "tools/list")
+async def test_lists_the_four_tools() -> None:
+    async with running() as (app, _):
+        response = await _rpc(app, "tools/list")
     names = {t["name"] for t in response.json()["result"]["tools"]}
     assert names == {"transcribe_audio", "ocr_document", "get_result", "text_to_speech"}
 
 
-async def test_transcribe_forwards_user_token(parts) -> None:
-    app, toolkit = parts
-    result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
+async def test_transcribe_forwards_user_token() -> None:
+    async with running() as (app, toolkit):
+        result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
     assert result["content"][0]["text"] == "نتیجه"
     assert toolkit.calls[0] == ("transcribes", {"file_url": "https://x/a.mp3"}, "good")
 
 
-async def test_ocr_passes_instruction(parts) -> None:
-    app, toolkit = parts
-    await _call(app, "ocr_document", {"file_url": "https://x/a.png", "instruction": "جدول"})
-    assert toolkit.calls[0][1] == {"file_url": "https://x/a.png", "ocr_instruction": "جدول"}
+async def test_ocr_passes_instruction() -> None:
+    async with running() as (app, toolkit):
+        await _call(
+            app, "ocr_document", {"file_url": "https://x/a.png", "instruction": "جدول"}
+        )
+    assert toolkit.calls[0][1] == {
+        "file_url": "https://x/a.png",
+        "ocr_instruction": "جدول",
+    }
 
 
-async def test_pending_task_tells_agent_how_to_continue(parts) -> None:
-    app, toolkit = parts
-    toolkit.text = None
-    result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
-    assert "get_result" in result["content"][0]["text"] and "task-1" in result["content"][0]["text"]
+async def test_pending_task_tells_agent_how_to_continue() -> None:
+    async with running() as (app, toolkit):
+        toolkit.text = None
+        result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
+    text = result["content"][0]["text"]
+    assert "get_result" in text and "task-1" in text
 
 
-async def test_toolkit_error_becomes_tool_error(parts) -> None:
-    app, toolkit = parts
-    toolkit.fail = ToolkitError("Not enough Mirza credit.")
-    result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
+async def test_toolkit_error_becomes_tool_error() -> None:
+    async with running() as (app, toolkit):
+        toolkit.fail = ToolkitError("Not enough Mirza credit.")
+        result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
     assert result["isError"] is True and "credit" in result["content"][0]["text"]
 
 
-async def test_input_needs_exactly_one_source(parts) -> None:
-    app, _ = parts
-    result = await _call(app, "transcribe_audio", {})
+async def test_input_needs_exactly_one_source() -> None:
+    async with running() as (app, _):
+        result = await _call(app, "transcribe_audio", {})
     assert result["isError"] is True
 
 
-async def test_tts_returns_a_working_temporary_link(parts) -> None:
-    app, toolkit = parts
-    result = await _call(app, "text_to_speech", {"text": "سلام"})
-    text = result["content"][0]["text"]
-    url = next(w for w in text.split() if w.startswith("https://example.test/mcp-files/"))
-    async with _client(app) as client:
-        download = await client.get(url.removeprefix("https://example.test"))
-        missing = await client.get("/mcp-files/nope")
+async def test_tts_returns_a_working_temporary_link() -> None:
+    async with running() as (app, toolkit):
+        result = await _call(app, "text_to_speech", {"text": "سلام"})
+        text = result["content"][0]["text"]
+        prefix = "https://example.test/mcp-files/"
+        url = next(w for w in text.split() if w.startswith(prefix))
+        async with _client(app) as client:
+            download = await client.get(url.removeprefix("https://example.test"))
+            missing = await client.get("/mcp-files/nope")
     assert download.content == b"MP3DATA"
     assert download.headers["content-type"] == "audio/mpeg"
     assert missing.status_code == 404
     assert toolkit.calls[0] == ("speech", "سلام", None, "good")
 
 
-async def test_health(parts) -> None:
-    app, _ = parts
-    async with _client(app) as client:
+async def test_health() -> None:
+    async with running() as (app, _), _client(app) as client:
         assert (await client.get("/health")).json() == {"status": "ok"}
