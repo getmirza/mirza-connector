@@ -53,7 +53,7 @@ def create_app(
 ) -> Starlette:
     """Build the ASGI app (auth, tools, health and TTS download routes)."""
     cfg = settings or Settings.from_env()
-    verifier = verifier or UssoTokenVerifier(cfg.usso_base_url)
+    verifier = verifier or UssoTokenVerifier(cfg.usso_base_url, cfg.mcp_url)
     toolkit = toolkit or ToolkitClient(
         cfg.ai_toolkit_base_url,
         httpx.AsyncClient(timeout=60),
@@ -72,8 +72,8 @@ def create_app(
         auth=AuthSettings(
             issuer_url=AnyHttpUrl(cfg.usso_base_url),
             resource_server_url=AnyHttpUrl(cfg.mcp_url),
-            # USSO access tokens carry no resource audience; signature and expiry
-            # are verified by UssoTokenVerifier and ai-toolkit re-authorises.
+            # UssoTokenVerifier already requires the connector URL in ``aud``
+            # (USSO may list several audiences, which the SDK check does not).
             validate_token_resource=False,
         ),
         streamable_http_path=cfg.mcp_path,

@@ -10,12 +10,13 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from connector.auth import UssoTokenVerifier
 
 ISSUER = "https://sso.example.test"
+RESOURCE = "https://example.test/mcp"
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 OTHER_KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 
 
 def _verifier() -> UssoTokenVerifier:
-    verifier = UssoTokenVerifier(ISSUER)
+    verifier = UssoTokenVerifier(ISSUER, RESOURCE)
     verifier._jwks = SimpleNamespace(
         get_signing_key_from_jwt=lambda _: SimpleNamespace(key=KEY.public_key())
     )
@@ -25,7 +26,7 @@ def _verifier() -> UssoTokenVerifier:
 def _token(key=KEY, **overrides) -> str:
     claims = {
         "iss": ISSUER,
-        "aud": "uc_agent123",
+        "aud": ["uc_agent123", RESOURCE],
         "token_type": "access",
         "exp": int(time.time()) + 600,
         "scopes": ["openid", "read"],
@@ -52,6 +53,8 @@ async def test_accepts_oauth_client_token_and_reads_scopes() -> None:
         _token(iss=None),
         _token(aud=None),
         _token(aud="mirza-flow"),
+        _token(aud="uc_agent123"),
+        _token(aud=["uc_agent123", "https://other.example/mcp"]),
         _token(token_type="refresh"),
         "not-a-jwt",
     ],
