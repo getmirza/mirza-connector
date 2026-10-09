@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl, Field
+from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
@@ -49,7 +50,7 @@ def create_app(
     verifier: TokenVerifier | None = None,
     toolkit: ToolkitClient | None = None,
     store: TtlFileStore | None = None,
-) -> object:
+) -> Starlette:
     """Build the ASGI app (auth, tools, health and TTS download routes)."""
     cfg = settings or Settings.from_env()
     verifier = verifier or UssoTokenVerifier(cfg.usso_base_url)
@@ -71,6 +72,9 @@ def create_app(
         auth=AuthSettings(
             issuer_url=AnyHttpUrl(cfg.usso_base_url),
             resource_server_url=AnyHttpUrl(cfg.mcp_url),
+            # USSO access tokens carry no resource audience; signature and expiry
+            # are verified by UssoTokenVerifier and ai-toolkit re-authorises.
+            validate_token_resource=False,
         ),
         streamable_http_path=cfg.mcp_path,
         stateless_http=True,

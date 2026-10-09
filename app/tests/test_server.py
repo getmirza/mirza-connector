@@ -55,11 +55,12 @@ class StubToolkit:
 
 
 @pytest.fixture
-def parts():
+async def parts():
     toolkit = StubToolkit()
     store = TtlFileStore(ttl=3600, max_file=1000, max_total=5000)
     app = create_app(SETTINGS, verifier=StubVerifier(), toolkit=toolkit, store=store)
-    return app, toolkit
+    async with app.router.lifespan_context(app):
+        yield app, toolkit
 
 
 def _client(app) -> httpx.AsyncClient:
