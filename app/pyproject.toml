@@ -1,0 +1,26 @@
+[project]
+name = "mirza-connector"
+version = "0.1.0"
+description = "Mirza MCP connector: speech-to-text, OCR and TTS for any MCP agent"
+requires-python = ">=3.12"
+dependencies = [
+    "mcp>=1.12,<2",
+    "httpx>=0.27",
+    "pyjwt[crypto]>=2.8",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "respx>=0.21"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
