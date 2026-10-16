@@ -18,6 +18,7 @@ from connector.auth import UssoTokenVerifier
 from connector.config import Settings
 from connector.files import FileTooLargeError, TtlFileStore
 from connector.toolkit import ToolkitClient, ToolkitError, file_url_from
+from connector.tracing import install_tracing
 
 _INSTRUCTIONS = (
     "Mirza converts Persian and multilingual audio to text, extracts text "
@@ -183,4 +184,6 @@ def create_app(
             f"(link valid for {minutes} minutes)."
         )
 
-    return mcp.streamable_http_app()
+    app = mcp.streamable_http_app()
+    install_tracing(app)
+    return app
