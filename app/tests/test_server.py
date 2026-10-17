@@ -106,9 +106,7 @@ async def test_protected_resource_metadata_points_to_usso() -> None:
         response = await client.get("/.well-known/oauth-protected-resource/mcp")
     body = response.json()
     assert body["resource"] == "https://example.test/mcp"
-    assert body["authorization_servers"] == [
-        "https://sso.example.test"
-    ]
+    assert body["authorization_servers"] == [SETTINGS.usso_base_url]
 
 
 async def test_lists_the_four_tools() -> None:

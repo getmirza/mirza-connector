@@ -10,6 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl, Field
+from pydantic_core import Url
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
@@ -71,7 +72,9 @@ def create_app(
         instructions=_INSTRUCTIONS,
         token_verifier=verifier,
         auth=AuthSettings(
-            issuer_url=AnyHttpUrl(cfg.usso_base_url),
+            # Preserve the canonical issuer exactly: a root URL's added slash
+            # would differ from USSO discovery and its signed JWT issuer.
+            issuer_url=AnyHttpUrl(Url(cfg.usso_base_url, preserve_empty_path=True)),
             resource_server_url=AnyHttpUrl(cfg.mcp_url),
             # UssoTokenVerifier already requires the connector URL in ``aud``
             # (USSO may list several audiences, which the SDK check does not).
