@@ -1,6 +1,6 @@
 [project]
 name = "mirza-connector"
-version = "0.1.0"
+version = "0.1.1"
 description = "Mirza MCP connector: speech-to-text, OCR and TTS for any MCP agent"
 requires-python = ">=3.12"
 dependencies = [
