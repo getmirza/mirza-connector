@@ -3,6 +3,7 @@
 from typing import Annotated, Literal
 
 import httpx
+from korsi_plugin import KorsiPlugin
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.auth.provider import TokenVerifier
 from mcp.server.auth.settings import AuthSettings
@@ -18,6 +19,8 @@ from starlette.responses import JSONResponse, Response
 from connector.auth import UssoTokenVerifier
 from connector.config import Settings
 from connector.files import FileTooLargeError, TtlFileStore
+from connector.korsi.routes import lifecycle_endpoint
+from connector.korsi.store import SqliteInstallationStore
 from connector.toolkit import ToolkitClient, ToolkitError, file_url_from
 from connector.tracing import install_tracing
 
@@ -52,6 +55,7 @@ def create_app(
     verifier: TokenVerifier | None = None,
     toolkit: ToolkitClient | None = None,
     store: TtlFileStore | None = None,
+    korsi: KorsiPlugin | None = None,
 ) -> Starlette:
     """Build the ASGI app (auth, tools, health and TTS download routes)."""
     cfg = settings or Settings.from_env()
@@ -185,6 +189,16 @@ def create_app(
         return (
             f"MP3 ready: {cfg.public_base_url}{cfg.files_prefix}/{token} "
             f"(link valid for {minutes} minutes)."
+        )
+
+    if korsi is None and cfg.korsi_store_key:
+        korsi = KorsiPlugin(
+            SqliteInstallationStore(cfg.korsi_db_path, cfg.korsi_store_key),
+            trusted_api_bases=cfg.korsi_trusted_api_bases,
+        )
+    if korsi is not None:
+        mcp.custom_route(cfg.korsi_prefix + "/korsi/lifecycle", methods=["POST"])(
+            lifecycle_endpoint(korsi)
         )
 
     app = mcp.streamable_http_app()

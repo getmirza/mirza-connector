@@ -16,6 +16,9 @@ class Settings:
     file_max_bytes: int
     file_store_max_bytes: int
     task_wait_seconds: int
+    korsi_store_key: str = ""
+    korsi_db_path: str = "/data/korsi.db"
+    korsi_trusted_api_bases: tuple[str, ...] = ("https://*.korsi.ai/plugin/v1",)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -34,6 +37,15 @@ class Settings:
                 env("FILE_STORE_MAX_BYTES", str(256 * 1024 * 1024))
             ),
             task_wait_seconds=int(env("TASK_WAIT_SECONDS", "90")),
+            korsi_store_key=env("KORSI_STORE_KEY", ""),
+            korsi_db_path=env("KORSI_DB_PATH", "/data/korsi.db"),
+            korsi_trusted_api_bases=tuple(
+                b.strip()
+                for b in env(
+                    "KORSI_TRUSTED_API_BASES", "https://*.korsi.ai/plugin/v1"
+                ).split(",")
+                if b.strip()
+            ),
         )
 
     @property
@@ -45,3 +57,8 @@ class Settings:
     def files_prefix(self) -> str:
         """Public path prefix for temporary downloads."""
         return f"{self.mcp_path}-files"
+
+    @property
+    def korsi_prefix(self) -> str:
+        """Path of the Korsi plugin's ``base_url`` on the public host."""
+        return "/korsi-plugin"

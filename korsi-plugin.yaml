@@ -1,0 +1,34 @@
+# Mirza as a Korsi plugin. Plan: mirza/docs/KORSI_PLUGIN_PLAN_2026-12.md
+# Korsi calls {base_url}/korsi/lifecycle (and later the panel's API) on the connector.
+schema: korsi.plugin/v1
+id: ir.getmirza.mirza
+publisher: getmirza
+version: 0.1.0
+plugin_api: ">=1.2,<2.0"
+type: tool_module
+names:
+  fa: میرزا
+  en: Mirza
+summary:
+  fa: صدای جلسه و فایل‌های صوتی پرونده را به متن فارسی تبدیل می‌کند و متن‌های میرزا را به کرسی می‌آورد.
+  en: Turns a case's meeting audio into Persian text and brings texts from Mirza into Korsi.
+
+runtime:
+  placement: external
+  base_url: https://getmirza.ir/korsi-plugin
+
+data_handling:
+  egress: publisher
+  location: IR
+
+scopes:
+  required: [files.read, sources.intake.document]
+
+ui:
+  panels:
+    - point: record.panel
+      record: case
+      entry: /panel
+      names:
+        fa: میرزا
+        en: Mirza

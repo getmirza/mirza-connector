@@ -9,7 +9,14 @@ dependencies = [
     "pyjwt[crypto]>=2.8",
     "pydantic>=2.12",
     "uvicorn>=0.30",
+    "korsi-plugin",
+    "cryptography>=42",
 ]
+
+[tool.uv.sources]
+# Not on PyPI; pin a commit (main moves with Korsi).
+# An archive, not git: the image build stage has no git.
+korsi-plugin = { url = "https://github.com/korsi-v2/korsi-plugin-sdk/archive/5e1085ea5597d6461fbb2971852554a9f3509404.tar.gz", subdirectory = "python" }
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "respx>=0.21"]
