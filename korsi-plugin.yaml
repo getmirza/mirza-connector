@@ -24,11 +24,4 @@ data_handling:
 scopes:
   required: [files.read, sources.intake.document]
 
-ui:
-  panels:
-    - point: record.panel
-      record: case
-      entry: /panel
-      names:
-        fa: میرزا
-        en: Mirza
+# ui.panels (record.panel on case, entry /panel) comes with step 3; not served yet.
