@@ -2,7 +2,7 @@
 # Korsi calls {base_url}/korsi/lifecycle (and later the panel's API) on the connector.
 schema: korsi.plugin/v1
 id: ir.getmirza.mirza
-publisher: getmirza
+publisher: mirza
 version: 0.1.0
 plugin_api: ">=1.2,<2.0"
 type: tool_module
