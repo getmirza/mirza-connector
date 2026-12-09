@@ -24,4 +24,6 @@ data_handling:
 scopes:
   required: [files.read, sources.intake.document]
 
+intake: [document]
+
 # ui.panels (record.panel on case, entry /panel) comes with step 3; not served yet.
