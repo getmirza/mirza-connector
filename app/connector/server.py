@@ -135,8 +135,9 @@ def create_app(
         language: Annotated[
             str | None,
             Field(
-                description="Spoken language code (ar, tr, de, ...); only for a "
-                "model whose entry lists supported_languages."
+                description="Spoken language code (ar, tr, de, ...), one of the "
+                "supported_languages of mirza-stt-tiny. Other models find the "
+                "language themselves and ignore it."
             ),
         ] = None,
     ) -> str:

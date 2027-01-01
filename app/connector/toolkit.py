@@ -96,7 +96,13 @@ class ToolkitClient:
             f"{self._base}/{kind}/{task_id}", headers=self._headers(token)
         )
         self._raise_for(response)
-        status = str(response.json().get("task_status", ""))
+        task = response.json()
+        status = str(task.get("task_status", ""))
+        if status in _FAILED and task.get("failure_code") == "unsupported_language":
+            raise ToolkitError(
+                "This model does not know the language of this file. Pick a language "
+                "or model from list_speech_models."
+            )
         if status in _FAILED:
             raise ToolkitError("Mirza could not process this file.")
         if status not in _DONE:
