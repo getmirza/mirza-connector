@@ -9,7 +9,8 @@ Endpoint: `https://getmirza.ir/mcp`
 
 | Tool | Purpose |
 |------|---------|
-| `transcribe_audio` | Audio/video URL or base64 → text |
+| `transcribe_audio` | Audio/video URL or base64 → text; optional `model` and `language` |
+| `list_speech_models` | The speech models with their languages and price |
 | `ocr_document` | Image/PDF URL or base64 → Markdown |
 | `get_result` | Fetch a long transcribe/OCR result by task id |
 | `text_to_speech` | Text → temporary MP3 download link (valid 1 h) |

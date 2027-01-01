@@ -51,6 +51,10 @@ class StubToolkit:
         self.calls.append(("result", kind, task_id, token))
         return self.text
 
+    async def speech_models(self, token):
+        self.calls.append(("models", token))
+        return [{"id": "mirza-stt-tiny", "supported_languages": ["tr"]}]
+
     async def speech(self, text, voice, token):
         self.calls.append(("speech", text, voice, token))
         return b"MP3DATA"
@@ -109,11 +113,17 @@ async def test_protected_resource_metadata_points_to_usso() -> None:
     assert body["authorization_servers"] == [SETTINGS.usso_base_url]
 
 
-async def test_lists_the_four_tools() -> None:
+async def test_lists_the_tools() -> None:
     async with running() as (app, _):
         response = await _rpc(app, "tools/list")
     names = {t["name"] for t in response.json()["result"]["tools"]}
-    assert names == {"transcribe_audio", "ocr_document", "get_result", "text_to_speech"}
+    assert names == {
+        "transcribe_audio",
+        "list_speech_models",
+        "ocr_document",
+        "get_result",
+        "text_to_speech",
+    }
 
 
 async def test_transcribe_forwards_user_token() -> None:
@@ -121,6 +131,22 @@ async def test_transcribe_forwards_user_token() -> None:
         result = await _call(app, "transcribe_audio", {"audio_url": "https://x/a.mp3"})
     assert result["content"][0]["text"] == "نتیجه"
     assert toolkit.calls[0] == ("transcribes", {"file_url": "https://x/a.mp3"}, "good")
+
+
+async def test_transcribe_passes_the_model_and_language() -> None:
+    async with running() as (app, toolkit):
+        listed = await _call(app, "list_speech_models", {})
+        await _call(
+            app,
+            "transcribe_audio",
+            {"audio_url": "https://x/a.mp3", "model": "mirza-stt-tiny", "language": "tr"},
+        )
+    assert "mirza-stt-tiny" in listed["content"][0]["text"]
+    assert toolkit.calls[1][1] == {
+        "file_url": "https://x/a.mp3",
+        "model": "mirza-stt-tiny",
+        "language": "tr",
+    }
 
 
 async def test_ocr_passes_instruction() -> None:

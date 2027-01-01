@@ -107,6 +107,20 @@ class ToolkitClient:
         self._raise_for(text)
         return text.text
 
+    async def speech_models(self, token: str) -> list[dict[str, object]]:
+        """Mirza's own speech-to-text models, as the model list describes them."""
+        response = await self._http.get(
+            f"{self._base}/openai/v1/models",
+            params={"capability": "transcription", "provider": "mirza"},
+            headers=self._headers(token),
+        )
+        self._raise_for(response)
+        fields = ("id", "description", "supported_languages", "pricing")
+        return [
+            {name: row[name] for name in fields if row.get(name)}
+            for row in response.json()["data"]
+        ]
+
     async def speech(self, text: str, voice: str | None, token: str) -> bytes:
         """Synthesise speech through the OpenAI-compatible endpoint (mp3)."""
         body: dict[str, object] = {"input": text, "response_format": "mp3"}
