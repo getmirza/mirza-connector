@@ -1,5 +1,6 @@
 """MCP server exposing Mirza speech-to-text, OCR and text-to-speech."""
 
+import json
 from typing import Annotated, Literal
 
 import httpx
@@ -124,17 +125,44 @@ def create_app(
         mime_type: Annotated[
             str, Field(description="MIME type when using base64, e.g. audio/mpeg.")
         ] = "audio/mpeg",
+        model: Annotated[
+            str | None,
+            Field(
+                description="Model id from list_speech_models. Left out: the "
+                "standard model, which knows all languages."
+            ),
+        ] = None,
+        language: Annotated[
+            str | None,
+            Field(
+                description="Spoken language code (ar, tr, de, ...), one of the "
+                "supported_languages of mirza-stt-tiny. Other models find the "
+                "language themselves and ignore it."
+            ),
+        ] = None,
     ) -> str:
         """Convert speech in an audio or video file to text (voice to text)."""
+        payload: dict[str, object] = {
+            "file_url": file_url_from(audio_url, audio_base64, mime_type)
+        }
+        if model:
+            payload["model"] = model
+        if language:
+            payload["language"] = language
         try:
-            outcome = await toolkit.run_task(
-                _PATH["transcribe"],
-                {"file_url": file_url_from(audio_url, audio_base64, mime_type)},
-                _token(),
-            )
+            outcome = await toolkit.run_task(_PATH["transcribe"], payload, _token())
         except ToolkitError as exc:
             raise ValueError(str(exc)) from exc
         return outcome.text or _pending("transcribe", outcome.task_id)
+
+    @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True))
+    async def list_speech_models() -> str:
+        """List the speech-to-text models: languages, price per minute, what each is for."""
+        try:
+            models = await toolkit.speech_models(_token())
+        except ToolkitError as exc:
+            raise ValueError(str(exc)) from exc
+        return json.dumps(models, ensure_ascii=False)
 
     @mcp.tool(annotations=billed)
     async def ocr_document(

@@ -96,7 +96,13 @@ class ToolkitClient:
             f"{self._base}/{kind}/{task_id}", headers=self._headers(token)
         )
         self._raise_for(response)
-        status = str(response.json().get("task_status", ""))
+        task = response.json()
+        status = str(task.get("task_status", ""))
+        if status in _FAILED and task.get("failure_code") == "unsupported_language":
+            raise ToolkitError(
+                "This model does not know the language of this file. Pick a language "
+                "or model from list_speech_models."
+            )
         if status in _FAILED:
             raise ToolkitError("Mirza could not process this file.")
         if status not in _DONE:
@@ -106,6 +112,20 @@ class ToolkitClient:
         )
         self._raise_for(text)
         return text.text
+
+    async def speech_models(self, token: str) -> list[dict[str, object]]:
+        """Mirza's own speech-to-text models, as the model list describes them."""
+        response = await self._http.get(
+            f"{self._base}/openai/v1/models",
+            params={"capability": "transcription", "provider": "mirza"},
+            headers=self._headers(token),
+        )
+        self._raise_for(response)
+        fields = ("id", "description", "supported_languages", "pricing")
+        return [
+            {name: row[name] for name in fields if row.get(name)}
+            for row in response.json()["data"]
+        ]
 
     async def speech(self, text: str, voice: str | None, token: str) -> bytes:
         """Synthesise speech through the OpenAI-compatible endpoint (mp3)."""

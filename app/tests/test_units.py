@@ -95,6 +95,15 @@ async def test_failed_task_raises() -> None:
 
 
 @respx.mock
+async def test_an_unsupported_language_says_where_the_list_is() -> None:
+    respx.get(f"{BASE}/transcribes/t1").respond(
+        200, json={"task_status": "error", "failure_code": "unsupported_language"}
+    )
+    with pytest.raises(ToolkitError, match="list_speech_models"):
+        await _client().result("transcribes", "t1", "jwt")
+
+
+@respx.mock
 async def test_speech_returns_audio_bytes() -> None:
     route = respx.post(f"{BASE}/openai/v1/audio/speech").respond(200, content=b"MP3")
     assert await _client().speech("hi", "Zephyr", "jwt") == b"MP3"
